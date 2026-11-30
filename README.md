@@ -135,3 +135,5 @@ API 키는 **환경 변수**로 넣거나 앱의 **설정 입력칸**에 넣습�
 | 진영빈 | AI·통합 (개발, API) |
 
 > 페르소나 김정성 씨는 합성 데이터(nvidia/Nemotron-Personas-Korea, CC BY 4.0) 기반이며 실존 인물이 아닙니다.
+
+'곁에'발표영상 유튜브 링크 ( https://youtu.be/S4pRZtu2chY )
