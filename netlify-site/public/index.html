@@ -1319,7 +1319,14 @@ const flow={
  'N-E6':()=>({line:'나갈 준비 되셨어요?',choices:pair('E7','R1')}),
  'N-R1':()=>({line:'천천히 준비하세요. 준비되면 준비됐어라고 말씀해 주세요.',choices:[jump('준비됐어요','E7','준비됐어')]}),
  'N-E7':()=>({line:'출발은 '+pickup+', 도착은 '+destination+'이에요. 예상 요금은 약 6천 원이에요. 결제는 '+tripPayment.replace(' (시연)','')+'로 할게요. 이대로 부를까요?',demo:true,
- detail:['출발',pickup,'도착',destination,'예상 요금 (예시)','약 6,000원','결제',tripPayment],choices:pair('E8','X1')}),
+ detail:['출발',pickup,'도착',destination,'예상 요금 (예시)','약 6,000원','결제',tripPayment],choices:yesNo(()=>{
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({
+    event: 'taxi_confirm',
+    place: 'final_confirm'
+  });
+  go('N-E8');
+ },()=>go('N-X1'))}),
  'N-X1':()=>({line:'어디가 다른가요?',choices:[
   flowButton('타는 곳',()=>{tripEdit='pickup';go('N-P1')}),
   flowButton('가는 곳',()=>{tripEdit='hospital';go('N-E2')}),
