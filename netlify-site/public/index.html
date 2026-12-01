@@ -245,9 +245,9 @@ dialog button{min-height:52px;border:2px solid var(--color-border-button);border
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap">
 </head>
 <body>
-<div class="phone"><nav class="topbar" aria-label="화면 이동"><button type="button" id="previous" aria-label="이전" title="이전"><img src="img/chevron-left.svg" width="44" height="44" alt=""></button><button type="button" id="settings" aria-label="설정" title="설정"><img src="img/menu.svg" width="44" height="44" alt=""></button></nav>
+<div class="phone"><nav class="topbar" aria-label="화면 이동"><button type="button" id="previous" data-track="back" aria-label="이전" title="이전"><img src="img/chevron-left.svg" width="44" height="44" alt=""></button><button type="button" id="settings" aria-label="설정" title="설정"><img src="img/menu.svg" width="44" height="44" alt=""></button></nav>
 <div id="speech-issue" role="status"></div>
-<button type="button" id="guidance-retry" hidden>안내 음성 듣기</button>
+<button type="button" id="guidance-retry" data-track="listen_guidance" hidden>안내 음성 듣기</button>
 <main aria-label="곁에"></main></div>
 <dialog id="preferences" class="form" aria-labelledby="preferences-title">
  <h1 id="preferences-title">설정</h1>
@@ -432,7 +432,7 @@ AI 도우미예요"</div><div style="height:92px;flex-shrink:0;border-radius:20p
 </figure>
 <p id="route-attribution" hidden>도보 경로 © openrouteservice by HeiGIT · © OpenStreetMap contributors</p>
 <p id="route-map-status" role="status"></p>
-<button type="button" id="route-repeat" hidden>다시 듣기</button>
+<button type="button" id="route-repeat" data-track="route_repeat" hidden>다시 듣기</button>
 <button type="button" id="route-next" hidden>다음 안내 듣기</button>
 </div></template>
 <template id="F6"><div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;border:3px solid #222;border-radius:30px;background:#fff;padding:24px 21px;display:flex;flex-direction:column;gap:14px;overflow:hidden"><div style="font-size:14px;font-weight:400;color:#444;line-height:1.35;text-align:left;white-space:pre-line">③ 자주 가는 곳</div><div style="font-size:22px;font-weight:700;color:#111;line-height:1.35;text-align:left;white-space:pre-line">어르신이 자주 가는 곳</div><label style="display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:16px">이름<input placeholder="예: ○○병원" style="height:52px;box-sizing:border-box;border:2px solid #222;border-radius:10px;padding:0 12px;font-size:16px"></label><label style="display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:16px">주소<input placeholder="주소 입력" style="height:52px;box-sizing:border-box;border:2px solid #222;border-radius:10px;padding:0 12px;font-size:16px"></label><label style="display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:16px">어르신이 부르는 이름 (선택)<input placeholder="예: 역전 병원" style="height:52px;box-sizing:border-box;border:2px solid #222;border-radius:10px;padding:0 12px;font-size:16px"></label><button style="height:56px;flex-shrink:0;box-sizing:border-box;border:2px solid #222;border-radius:14px;font-family:inherit;font-weight:700;font-size:17px;line-height:1.25;white-space:pre-line;background:#fff;color:#222">+ 장소 추가</button><div style="font-size:16px;font-weight:700;color:#111;line-height:1.35;text-align:left;white-space:pre-line">등록한 곳</div><div style="height:72px;flex-shrink:0;box-sizing:border-box;border:2px dashed #666;border-radius:14px;background:#eee;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;padding:10px;font-size:16px;line-height:1.4;color:#222;">○○병원 · [주소]
@@ -503,7 +503,60 @@ const routes={
  F1:{시작하기:'F2'},F3:{'다시 만들기':'F2','이걸로 할게요':'F5'},
  F5:{'나중에 불러오기':'F6',다음:'F6'},F6:{다음:'F7'},F7:{건너뛰기:'F8',다음:'F8'},F8:{'설정 완료':'E1'}
 };
+/* 이용 기록: 정해 둔 분류값만 보낸다. 말한 내용·병원 이름·주소는 넣지 않는다. */
+const trackPlaces={'N-E1':'home','N-E1-choices':'home_choices','N-E2':'hospital_select','N-B1':'hospital_select','N-E3':'hospital_check',
+ 'N-H1':'hospital_other','N-H2':'hospital_input','N-H3':'hospital_check','N-M1':'taxi_choice','N-M2':'walk_choice',
+ 'N-E4':'pickup_check','N-P1':'pickup_input','N-P2':'pickup_check','N-E7':'final_confirm','N-X1':'trip_edit',
+ 'N-E8':'taxi_calling','N-E9':'car_check','N-E10':'taxi_waiting','N-T2':'taxi_waiting','N-T3':'taxi_waiting','N-W11':'taxi_waiting',
+ 'N-K1':'car_view','N-E11':'taxi_visible','N-E12':'plate_check','N-G1':'boarding','N-G2':'wrong_car','N-E13':'riding','N-E14':'arrived',
+ 'N-F1x':'call_failed','N-F2x':'cancel_check','D1':'route_search','W3':'map'};
+const trackedAnswers=new Set(['N-E3','N-H3','N-M1','N-M2','N-E4','N-P2','N-E7','N-E9','N-E11','N-E12','N-F1x','N-F2x']);
+const trackedChoices={'지도 보기':'map_open','지도 계속 보기':'map_keep','지도 계속 보여줘':'map_keep','지도 보여줘':'map_show'};
+let taxiTrip=null, talkStartLogged=false;
+const trackPlace=(screen=id)=>trackPlaces[screen]||screen;
+function track(event,place,action_detail){
+ try{
+  window.dataLayer=window.dataLayer||[];
+  window.dataLayer.push({event,place,action_detail});
+ }catch{}
+}
+function trackAnswer(answer){
+ if(trackedAnswers.has(id))track('answer_ox',trackPlace(),answer);
+}
+function trackScreen(next,automatic){
+ if(next==='N-W1'){track('walk_guide',trackPlace(),'demo');return}
+ if(!taxiTrip||taxiTrip.ended)return;
+ if(next==='N-E9'&&!taxiTrip.success){taxiTrip.success=true;track('taxi_success','taxi_calling','assigned')}
+ if(next==='N-F1x'&&!taxiTrip.success)track('taxi_fail','taxi_calling','no_connection');
+ if(next==='N-E14'&&taxiTrip.success){taxiTrip.ended=true;track('trip_arrive','arrived',automatic?'auto':'user')}
+}
+function trackCancel(screen,reason){
+ if(reason!=='before_call'){
+  if(!taxiTrip||taxiTrip.ended)return;
+  taxiTrip.ended=true;
+ }
+ track('taxi_cancel',trackPlace(screen),reason);
+}
+function trackTalkStart(text,source){
+ if(talkStartLogged||!entranceScreens.has(id))return;
+ talkStartLogged=true;
+ const hospital=/병원|의원|내과|외과|치과|안과|보건소/u.test(text)
+  ||hospitals().some(([name,,alias])=>(name&&text.includes(name))||(alias&&text.includes(alias)));
+ const type=/택시/u.test(text)?(hospital?'hospital_taxi':'taxi')
+  :/걸어|걷|도보/u.test(text)?'walk'
+  :/지도/u.test(text)?'map'
+  :/길 ?안내|길 ?찾|길 ?알려|경로/u.test(text)?'route'
+  :hospital?'hospital'
+  :/안녕|여보세요/u.test(text)?'greeting'
+  :/도와|어떻게|모르겠/u.test(text)?'help':'other';
+ track('talk_start',source==='text'?'home_text':'home_voice',type);
+}
+document.addEventListener('click',event=>{
+ const button=event.isTrusted&&event.target.closest?.('[data-track]');
+ if(button)track('button_use',trackPlace(),button.dataset.track);
+},true);
 function go(next,replace=false,quiet=false){
+ trackScreen(next,replace);
  const target='#'+next;
  if(location.hash!==target){const depth=history.state?.gyeotaeDepth||0;history[replace?'replaceState':'pushState']({gyeotaeDepth:depth+(replace?0:1)},'',target);}
  render(next);
@@ -1174,6 +1227,8 @@ function setupDirections(){
   if(routeMap){routeMap.destroy();routeMap=null}
   preview.hidden=true;map.classList.remove('ready');legend.hidden=false;attribution.hidden=true;mapStatus.textContent='';
   routeMode=mode.value;
+  const walkRequested=routeMode==='walk';
+  let routeFound=false;
   stopGuidance();
   const controller=new AbortController();routeController=controller;
   const {signal}=controller;
@@ -1183,6 +1238,7 @@ function setupDirections(){
    const [from,to]=await Promise.all([start.value.trim()?pointFor(start.value.trim(),signal):position(),pointFor(goal.value.trim(),signal)]);
    const route=await (routeMode==='walk'?walking(from,to,signal):driving(from,to,signal));
    if(signal.aborted)return;
+   routeFound=true;if(walkRequested)track('walk_guide','route_search','route_found');
    clearTimeout(deadline);lines=route.lines;index=0;read();
    if(!validRoute(route.path)){mapStatus.textContent='지도에 표시할 경로 좌표를 받지 못했어요.';return}
    sketch.hidden=true;mapTitle.textContent='네이버 지도 경로';preview.hidden=false;
@@ -1205,6 +1261,7 @@ function setupDirections(){
     if(signal.reason==='map-timeout')mapStatus.textContent='네이버 지도가 늦어지고 있어요. 경로를 다시 찾아 주세요.';
    }
   }catch(error){
+   if(walkRequested&&!routeFound&&(!signal.aborted||signal.reason==='timeout'))track('walk_guide','route_search','route_fail');
    if(!signal.aborted||signal.reason==='timeout'){status.textContent=signal.reason==='timeout'?'응답이 늦어지고 있어요. 다시 눌러 주세요.':error.message;say(status.textContent)}
   }finally{clearTimeout(deadline);find.disabled=false;mode.disabled=false}
  };
@@ -1242,13 +1299,14 @@ const hospitals=()=>places.length?places:demoHospitals;
 const vehiclePlate='서울 00바 0000';
 let tripMode='', pickupAddress='', tripEdit='', returnFromCancel='N-E8', returnFromCar='N-E10', rememberedMap=false;
 function newTrip(){
- dialogueHistory.length=0;
+ dialogueHistory.length=0;taxiTrip=null;talkStartLogged=false;
  destination='병원'; pickup=''; pickupAddress=''; tripEdit=''; tripMode=''; rememberedMap=false;
  go('N-E1');
 }
 function openTripMap(){origin='N-E1';go('W3')}
 let autoFindWalking=false;
 function routeForTrip(mode){
+ if(mode==='walk')track('walk_guide',trackPlace(),'open');
  routeMode=mode;pickup=pickupAddress||flowHome().address;
  autoFindWalking=mode==='walk';
  go('D1');
@@ -1290,7 +1348,7 @@ function deferFlow(next,delay){
 function flowButton(label,run,voice=label){return {label,run,voice}}
 const jump=(label,screen,voice)=>flowButton(label,()=>go('N-'+screen),voice);
 const finish=()=>flowButton('안내 마치기',newTrip);
-const yesNo=(yes,no)=>[flowButton('⭕',yes,'응'),flowButton('❌',no,'아니')];
+const yesNo=(yes,no)=>[flowButton('⭕',()=>{trackAnswer('yes');yes()},'응'),flowButton('❌',()=>{trackAnswer('no');no()},'아니')];
 const pair=(yes,no)=>yesNo(()=>go('N-'+yes),()=>go('N-'+no));
 const cancel=()=>flowButton('택시 취소',()=>{returnFromCancel=id;go('N-F2x')});
 const carCard=()=>flowButton(vehiclePlate+' · 차량 크게 보기',()=>{returnFromCar=id;go('N-K1')},'차량 보여줘');
@@ -1325,13 +1383,14 @@ const flow={
     event: 'taxi_confirm',
     place: 'final_confirm'
   });
+  taxiTrip={success:false,ended:false};
   go('N-E8');
  },()=>go('N-X1'))}),
  'N-X1':()=>({line:'어디가 다른가요?',choices:[
   flowButton('타는 곳',()=>{tripEdit='pickup';go('N-P1')}),
   flowButton('가는 곳',()=>{tripEdit='hospital';go('N-E2')}),
   flowButton('결제',()=>{tripEdit='payment';if(load('gyeotae-demo-card',false))go('N-E5');else{tripEdit='';go('N-C1-edit')}}),
-  flowButton('안 부를래',newTrip)]}),
+  flowButton('안 부를래',()=>{trackCancel('N-E7','before_call');newTrip()})]}),
  'N-C1-edit':()=>({line:'요금은 내리실 때 직접 결제해 주세요.',choices:[jump('다시 확인','E7','알겠어')]}),
  'N-E8':()=>({line:destination+' 가는 택시를 부르고 있어요.',demo:true,choices:[cancel()],progress:['N-E9',4500]}),
  'N-E9':()=>({line:'흰색 중형 승용차예요. 예시 차량 번호는 서울 공공바 공공공공이에요. 차 사진과 번호를 확인하셨어요?',demo:true,car:true,
@@ -1353,8 +1412,8 @@ const flow={
  map:true,demo:true,choices:[carCard(),jump('도착했어요','E14')],progress:['N-E14',18000]}),
  'N-E14':()=>({line:'병원에 도착했어요. 혼자서 잘 오셨어요! 다음에도 곁에서 도와드릴게요.',demo:true,choices:[finish()]}),
  'N-K1':()=>({line:'예시 차량 정보를 확인해 주세요.',car:true,demo:true,choices:[flowButton('닫기',()=>go(returnFromCar))]}),
- 'N-F1x':()=>({line:'택시 연결을 다시 시도할까요?',demo:true,choices:yesNo(()=>go('N-E8'),newTrip)}),
- 'N-F2x':()=>({line:'택시를 취소할까요?',demo:true,choices:yesNo(()=>go('N-F3x'),()=>go(returnFromCancel))}),
+ 'N-F1x':()=>({line:'택시 연결을 다시 시도할까요?',demo:true,choices:yesNo(()=>go('N-E8'),()=>{trackCancel('N-F1x','after_fail');newTrip()})}),
+ 'N-F2x':()=>({line:'택시를 취소할까요?',demo:true,choices:yesNo(()=>{trackCancel(returnFromCancel,'after_call');go('N-F3x')},()=>go(returnFromCancel))}),
  'N-F3x':()=>({line:'시연 택시를 취소했어요.',demo:true,choices:[finish()]})
 };
 const flowElement=(tag,value='',className='')=>{
@@ -1423,6 +1482,7 @@ function flowMap(){
  address.setAttribute('aria-label','지도에서 볼 주소 또는 좌표');
  const search=flowElement('button','지도 찾기');search.type='submit';
  const directions=flowElement('button','실제 경로 보기');directions.type='button';
+ directions.dataset.track='map_route';
  directions.onclick=()=>routeForTrip(id.startsWith('N-W')&&id!=='N-W11'?'walk':'drive');
  const screen=id;
  const walkingScreen=/^N-W[1-4]$/u.test(screen);
@@ -1478,6 +1538,7 @@ function flowMap(){
  form.append(address,search);
  form.hidden=true;
  const searchToggle=flowElement('button','주소로 찾기','gy-map-toggle');searchToggle.type='button';
+ searchToggle.dataset.track='map_search';
  searchToggle.setAttribute('aria-expanded','false');
  searchToggle.onclick=()=>{form.hidden=!form.hidden;searchToggle.setAttribute('aria-expanded',String(!form.hidden));if(!form.hidden)address.focus()};
  status.className='gy-map-status';directions.className='gy-map-toggle';
@@ -1561,6 +1622,7 @@ function flowDetail(model){
 function flowChoiceButton(choice){
  const button=flowElement('button','','gy-choice');
  button.type='button';button.onclick=choice.run;
+ if(trackedChoices[choice.label])button.dataset.track=trackedChoices[choice.label];
  if(choice.voice==='차량 보여줘'){
   button.className='gy-vehicle';button.setAttribute('aria-label',choice.label);
   const picture=flowElement('span','','gy-vehicle-photo');picture.append(taxiFigure('mini'));
@@ -1644,7 +1706,7 @@ function renderFlow(){
  const fallback=flowElement('section','','gy-fallback');
  fallback.setAttribute('aria-label','다른 방법으로 답하기');
  const repeat=flowElement('button','다시 알려줘','gy-choice');
- repeat.type='button';repeat.onclick=speakQuestion;
+ repeat.type='button';repeat.dataset.track='repeat';repeat.onclick=speakQuestion;
  let form;
  if(model.input||choices.length){
   form=flowElement('form','','gy-input');
@@ -1653,21 +1715,27 @@ function renderFlow(){
   input.setAttribute('aria-label',input.placeholder);
   const submit=flowElement('button',model.input?'확인':'다른거');
   submit.type='submit';
-  form.onsubmit=event=>{event.preventDefault();const text=input.value.trim();if(text)flowHeard(text);else input.focus()};
+  form.onsubmit=event=>{event.preventDefault();const text=input.value.trim();if(text)flowHeard(text,'text');else input.focus()};
   form.append(input,submit);
  }
  if(model.input){
   fallback.append(form);
   const talk=flowElement('button','눌러서 말하기','gy-choice gy-talk');
   talk.type='button';
-  talk.onclick=()=>{unlockGuidanceAudio();speakQuestion()};
+  talk.onclick=()=>{
+   try{
+    window.dataLayer=window.dataLayer||[];
+    window.dataLayer.push({event:'talk_click',button_text:'눌러서 말하기',place:trackPlace()});
+   }catch{}
+   unlockGuidanceAudio();speakQuestion();
+  };
   body.append(fallback,talk);
  }else{
   fallback.append(repeat);if(form)fallback.append(form);
   fallback.hidden=id!=='N-E1-choices';
   if(fallback.hidden){
    const more=flowElement('button','다시 듣기 · 글자로 답하기','gy-more');
-   more.type='button';more.setAttribute('aria-expanded','false');
+   more.type='button';more.dataset.track='listen_or_type';more.setAttribute('aria-expanded','false');
    more.onclick=()=>{
     fallback.hidden=false;more.hidden=true;
     fallback.querySelector('button,input')?.focus({preventScroll:true});
@@ -1714,7 +1782,7 @@ function dialogueActions(model){
  }
  return actions;
 }
-async function flowHeard(raw){
+async function flowHeard(raw,source='voice'){
  const spoken=raw.trim().slice(0,320);
  if(!spoken)return;
  cancelDialogue();stopGuidance();stopListening();++speechRevision;
@@ -1722,6 +1790,7 @@ async function flowHeard(raw){
  const normalized=text.replace(/[.?!。]+$/u,'').trim();
  if(/^(이전|뒤로|아까 거)( 가| 가 줘)?$/u.test(normalized)){document.querySelector('#previous').click();return}
  if(/^(다시|다시 알려줘|다시 말해줘)$/u.test(normalized)){speakQuestion();return}
+ try{trackTalkStart(normalized,source)}catch{}
  const actions=dialogueActions(currentFlow);
  const exactYes=/^(응|네|예|맞아|맞아요|그래|좋아요|확인했어|확인했어요|그렇게 해 주세요|그대로 해 주세요|그렇게 해줘)$/u;
  const exactNo=/^(아니|아니야|아니요|아뇨|싫어|안 할래|아직|안 보여|그건 아니에요)$/u;
