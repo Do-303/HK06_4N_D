@@ -1573,6 +1573,12 @@ function renderHomeFlow(model){
  const talk=flowElement('button','눌러서 말하기','gy-choice gy-talk');
  talk.type='button';
  talk.onclick=()=>{
+   window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({
+    event: 'talk_click',
+    button_text: '눌러서 말하기',
+    place: 'home'
+  });
   unlockGuidanceAudio();
   go('N-E1-choices');
  };
